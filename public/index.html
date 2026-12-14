@@ -71,7 +71,14 @@
 
         <div data-mode="sujet">
           <label class="label" for="subject">Ton sujet</label>
-          <textarea id="subject" rows="4" placeholder="Une idée, un lien, une note, un vocal transcrit… Ex. : « le RAG qui répond juste en démo et faux en prod »"></textarea>
+          <textarea id="subject" rows="4" placeholder="Une idée, un lien, une note, un vocal transcrit… Ex. : « le RAG qui répond juste en démo et faux en prod ». Tu peux aussi coller une image ici."></textarea>
+          <div class="media-row">
+            <button class="btn small" type="button" id="media-add">Joindre une image ou une vidéo</button>
+            <input id="media-input" type="file" accept="image/*,video/*" multiple hidden />
+            <span class="muted media-note">4 au plus. Tu peux aussi les glisser ou les coller.</span>
+          </div>
+          <ul class="media-list" id="media-list" aria-live="polite"></ul>
+          <p class="hint" id="media-hint" hidden>D'une vidéo, Plume voit quelques images, pas le son : si ce qui s'y dit compte, résume-le dans ton sujet.</p>
           <div class="actions">
             <button class="btn primary" type="submit" data-action="versions">Proposer 3 versions</button>
             <button class="btn" type="button" data-action="direct">Écrire direct</button>

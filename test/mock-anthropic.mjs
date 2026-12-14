@@ -1,6 +1,7 @@
 // Fausse API Claude pour tester l'outil de bout en bout sans clé ni coût.
 // Usage : node test/mock-anthropic.mjs 4010, puis ANTHROPIC_BASE_URL=http://127.0.0.1:4010 npm start
 import http from "node:http";
+import fs from "node:fs";
 
 const filler = "Une phrase courte, parlée, avec un exemple concret.\n".repeat(26);
 const linkedin = (dash) =>
@@ -55,6 +56,11 @@ http
     req.on("end", () => {
       const body = JSON.parse(raw || "{}");
       const user = JSON.stringify(body.messages || []);
+      // MOCK_LOG=fichier : note le nombre d'images reçues, pour vérifier l'envoi des médias.
+      if (process.env.MOCK_LOG) {
+        const images = (body.messages || []).flatMap((m) => (Array.isArray(m.content) ? m.content : [])).filter((b) => b.type === "image").length;
+        fs.appendFileSync(process.env.MOCK_LOG, JSON.stringify({ tools: Boolean(body.tools), images }) + "\n");
+      }
       let content;
       if (body.tools) {
         content = [

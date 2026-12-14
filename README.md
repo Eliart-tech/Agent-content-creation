@@ -5,6 +5,7 @@ Plume prépare tes posts LinkedIn et X dans ta voix. Il ne publie jamais : il é
 ## Ce qu'il fait
 
 - **J'ai un sujet** : tu donnes un sujet, une idée ou un lien. Plume te propose 3 versions (type, angle, hook, plan, ce qui manque). Tu réponds à ses questions si tu veux, puis il écrit la version choisie. « Écrire direct » saute l'étape des versions.
+- **Images et vidéos** : joins jusqu'à 4 médias au sujet (bouton, glisser-déposer ou coller), avec ou sans texte. Le navigateur réduit les images ; d'une vidéo, il extrait 3 à 8 images. Claude voit ces images, pas le son. Une miniature reste avec le post.
 - **Inspire-moi** : il fait une veille de l'actu des 7 derniers jours et te propose 5 pistes, avec sa recommandation.
 - **Le post** : 3 hooks au choix, le texte, le visuel à faire, les personnes à taguer, le premier commentaire et les sources vérifiées. S'il manque de la matière, il laisse un `[À COMPLÉTER…]` au lieu d'inventer.
 - **Les contrôles** : tirets cadratins, tics d'IA, appâts à engagement, longueur, liens, hashtags, emojis, majuscules. Avant de te montrer un post, Plume le corrige une fois tout seul si besoin. Les contrôles se relancent à chaque frappe dans l'éditeur.

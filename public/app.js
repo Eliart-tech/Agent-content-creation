@@ -148,6 +148,181 @@ composer.addEventListener("change", (e) => {
   }
 });
 
+// ---------- Images et vidéos jointes au sujet ----------
+// Tout se prépare ici : les images sont réduites en JPEG, une vidéo devient quelques images.
+// Claude voit ces images, pas le son.
+const MEDIA_MAX = 4;
+const MEDIA_BUDGET = 3_500_000; // caractères base64, sous la limite de 4,5 Mo d'une requête Vercel
+let media = []; // { kind, name, duration, thumb, frames: [{ at, data }], pending }
+
+function toJpeg(source, w, h, max, quality) {
+  const scale = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w * scale));
+  c.height = Math.max(1, Math.round(h * scale));
+  c.getContext("2d").drawImage(source, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", quality).split(",")[1];
+}
+
+function waitFor(el, ok, ms = 15000) {
+  return new Promise((resolve, reject) => {
+    const done = (fn) => () => {
+      clearTimeout(timer);
+      el.removeEventListener(ok, onOk);
+      el.removeEventListener("error", onKo);
+      fn();
+    };
+    const onOk = done(resolve);
+    const onKo = done(() => reject(new Error("illisible")));
+    const timer = setTimeout(done(() => reject(new Error("délai"))), ms);
+    el.addEventListener(ok, onOk);
+    el.addEventListener("error", onKo);
+  });
+}
+
+async function readImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const w = img.naturalWidth;
+    const hh = img.naturalHeight;
+    return { frames: [{ at: null, data: toJpeg(img, w, hh, 1568, 0.85) }], thumb: toJpeg(img, w, hh, 240, 0.7) };
+  } catch {
+    throw new Error(`« ${file.name} » : image illisible dans ce navigateur. Essaie en JPEG ou PNG.`);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function readVideo(file) {
+  const url = URL.createObjectURL(file);
+  const v = document.createElement("video");
+  v.muted = true;
+  v.playsInline = true;
+  v.preload = "auto";
+  try {
+    const loaded = waitFor(v, "loadeddata");
+    v.src = url;
+    await loaded;
+    // Sur iPhone, l'image ne se peint qu'après un instant de lecture.
+    await v.play().then(() => v.pause(), () => {});
+    const d = v.duration;
+    if (!Number.isFinite(d) || d <= 0 || !v.videoWidth) throw new Error("durée");
+    const n = Math.min(8, Math.max(3, Math.ceil(d / 4))); // une image toutes les 4 s environ
+    const frames = [];
+    let thumb = null;
+    for (let i = 0; i < n; i++) {
+      const at = Math.min(Math.max(0, d - 0.1), ((i + 0.5) * d) / n);
+      const seeked = waitFor(v, "seeked");
+      v.currentTime = at;
+      await seeked;
+      frames.push({ at: Math.round(at * 10) / 10, data: toJpeg(v, v.videoWidth, v.videoHeight, 1024, 0.8) });
+      if (!thumb) thumb = toJpeg(v, v.videoWidth, v.videoHeight, 240, 0.7);
+    }
+    return { duration: Math.round(d), frames, thumb };
+  } catch {
+    throw new Error(`« ${file.name} » : vidéo illisible dans ce navigateur. Essaie en MP4.`);
+  } finally {
+    v.removeAttribute("src");
+    v.load();
+    URL.revokeObjectURL(url);
+  }
+}
+
+const mediaSize = () => media.reduce((n, m) => n + (m.frames || []).reduce((k, f) => k + f.data.length, 0) + (m.thumb?.length || 0), 0);
+
+function kindOf(file) {
+  if (file.type.startsWith("image/") || /\.(jpe?g|png|gif|webp|heic|heif|avif)$/i.test(file.name)) return "image";
+  if (file.type.startsWith("video/") || /\.(mp4|mov|m4v|webm)$/i.test(file.name)) return "video";
+  return null;
+}
+
+async function addFiles(files) {
+  for (const file of files) {
+    if (media.length >= MEDIA_MAX) {
+      toast(`${MEDIA_MAX} médias au plus par sujet`);
+      break;
+    }
+    const kind = kindOf(file);
+    if (!kind) {
+      toast(`« ${file.name} » n'est ni une image ni une vidéo`);
+      continue;
+    }
+    const item = { kind, name: file.name || (kind === "video" ? "vidéo" : "image"), pending: true };
+    media.push(item);
+    renderMedia();
+    try {
+      Object.assign(item, kind === "image" ? await readImage(file) : await readVideo(file), { pending: false });
+      if (mediaSize() > MEDIA_BUDGET) {
+        media = media.filter((m) => m !== item);
+        toast("Trop lourd au total : retire un média avant d'en ajouter un autre");
+      }
+    } catch (e) {
+      media = media.filter((m) => m !== item);
+      toast(e.message);
+    }
+    renderMedia();
+  }
+}
+
+function renderMedia() {
+  put($("#media-list"),
+    media.map((m) =>
+      h("li", { class: "media-item" },
+        m.thumb ? h("img", { src: `data:image/jpeg;base64,${m.thumb}`, alt: "" }) : h("span", { class: "media-ph", "aria-hidden": "true", text: "…" }),
+        h("span", { class: "media-name" },
+          h("strong", { text: m.name }),
+          h("span", { class: "muted", text: m.pending ? "Préparation…" : m.kind === "video" ? `Vidéo · ${m.frames.length} images` : "Image" }),
+        ),
+        h("button", {
+          class: "btn ghost small",
+          type: "button",
+          text: "Retirer",
+          "aria-label": `Retirer ${m.name}`,
+          disabled: m.pending,
+          onclick: () => {
+            media = media.filter((x) => x !== m);
+            renderMedia();
+          },
+        }),
+      ),
+    ),
+  );
+  $("#media-hint").hidden = !media.some((m) => m.kind === "video");
+}
+
+// Ce qui part au serveur ; null si une préparation est en cours.
+function mediaPayload() {
+  if (media.some((m) => m.pending)) {
+    toast("Attends une seconde : je prépare tes médias");
+    return null;
+  }
+  return media.map(({ kind, name, duration, thumb, frames }) => ({ kind, name, duration, thumb, frames }));
+}
+
+$("#media-add").addEventListener("click", () => $("#media-input").click());
+$("#media-input").addEventListener("change", (e) => {
+  addFiles([...e.target.files]);
+  e.target.value = "";
+});
+$("#subject").addEventListener("paste", (e) => {
+  const files = [...(e.clipboardData?.files || [])];
+  if (files.length) {
+    e.preventDefault();
+    addFiles(files);
+  }
+});
+composer.addEventListener("dragover", (e) => {
+  if (mode() === "sujet" && e.dataTransfer?.types?.includes("Files")) e.preventDefault();
+});
+composer.addEventListener("drop", (e) => {
+  if (mode() !== "sujet" || !e.dataTransfer?.files?.length) return;
+  e.preventDefault();
+  addFiles([...e.dataTransfer.files]);
+});
+
 let busy = false;
 async function withLoading(steps, fn) {
   if (busy) return;
@@ -191,11 +366,13 @@ composer.addEventListener("submit", (e) => {
 });
 $("[data-action=direct]").addEventListener("click", () => runWrite({ version: null }));
 
+// Le sujet peut n'être qu'une image : rend null seulement s'il n'y a ni texte ni média.
 function subjectValue() {
   const s = $("#subject").value.trim();
-  if (!s) {
+  if (!s && !media.length) {
     $("#subject").focus();
-    toast("Donne d'abord un sujet");
+    toast("Donne d'abord un sujet, ou joins une image");
+    return null;
   }
   return s;
 }
@@ -209,18 +386,22 @@ async function runInspire() {
 
 async function runVersions() {
   const subject = subjectValue();
-  if (!subject) return;
+  if (subject === null) return;
+  const files = mediaPayload();
+  if (!files) return;
   const { type, niveau } = typeChoice();
   const p = platform();
-  const data = await withLoading(["Je lis ton sujet…", "Je prépare 3 versions…"], () => api("versions", { platform: p, subject, type, niveau }));
-  if (data) renderVersions(data, { platform: p, subject, type, niveau });
+  const data = await withLoading([files.length ? "Je regarde tes images…" : "Je lis ton sujet…", "Je prépare 3 versions…"], () =>
+    api("versions", { platform: p, subject, type, niveau, media: files }),
+  );
+  if (data) renderVersions(data, { platform: p, subject, type, niveau, media: files });
 }
 
 async function runWrite({ version, answers = "", research = null, ctx = null }) {
-  const c = ctx || { platform: platform(), subject: subjectValue(), ...typeChoice() };
-  if (!c.subject) return;
+  const c = ctx || { platform: platform(), subject: subjectValue(), ...typeChoice(), media: mediaPayload() };
+  if (c.subject === null || !c.media) return;
   const post = await withLoading(["Je vérifie les faits…", "J'écris le post dans ta voix…", "Je relis : interdits, longueur, vocabulaire…"], () =>
-    api("write", { platform: c.platform, subject: c.subject, type: c.type, niveau: c.niveau, version, answers, research }),
+    api("write", { platform: c.platform, subject: c.subject, type: c.type, niveau: c.niveau, version, answers, research, media: c.media }),
   );
   if (post) {
     posts.set(post.id, post);
@@ -473,7 +654,12 @@ function renderPost(post) {
         post.a_taguer?.length ? h("section", { class: "card" }, h("h2", { class: "h2", text: "À taguer" }), h("ul", { class: "list" }, post.a_taguer.map((a) => h("li", { text: a })))) : null,
         post.premier_commentaire ? h("section", { class: "card" }, h("h2", { class: "h2", text: "Premier commentaire" }), h("p", { style: "margin:0 0 8px;white-space:pre-wrap", text: post.premier_commentaire }), h("button", { class: "btn small", type: "button", text: "Copier", onclick: () => copy(post.premier_commentaire) })) : null,
         post.sources?.length ? h("section", { class: "card" }, h("h2", { class: "h2", text: "Sources vérifiées" }), sourceList(post.sources)) : null,
-        h("details", { class: "card" }, h("summary", { text: "Sujet de départ" }), h("p", { style: "white-space:pre-wrap", text: post.subject }), post.answers && h("p", { class: "muted", style: "white-space:pre-wrap", text: `Tes réponses : ${post.answers}` })),
+        post.media?.length ? h("section", { class: "card" }, h("h2", { class: "h2", text: "Médias du sujet" }),
+          h("ul", { class: "media-list" }, post.media.map((m) => h("li", { class: "media-item" },
+            m.thumb ? h("img", { src: `data:image/jpeg;base64,${m.thumb}`, alt: "" }) : h("span", { class: "media-ph", "aria-hidden": "true", text: "?" }),
+            h("span", { class: "media-name" }, h("strong", { text: m.name }), h("span", { class: "muted", text: m.kind === "video" ? `Vidéo${m.duration ? ` · ${m.duration} s` : ""}` : "Image" })),
+          )))) : null,
+        h("details", { class: "card" }, h("summary", { text: "Sujet de départ" }), h("p", { style: "white-space:pre-wrap", text: post.subject || "(seulement des médias)" }), post.answers && h("p", { class: "muted", style: "white-space:pre-wrap", text: `Tes réponses : ${post.answers}` })),
         h("button", {
           class: "btn danger",
           type: "button",
