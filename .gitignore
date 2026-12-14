@@ -1,0 +1,7 @@
+node_modules/
+.env
+data/
+# La voix de l'auteur reste privée : jamais dans ce dépôt public.
+voice/*
+!voice/voix.example.md
+.vercel

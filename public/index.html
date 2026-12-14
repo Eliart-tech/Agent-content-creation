@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#0C315C" />
+  <title>Plume · Tes posts LinkedIn et X</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Fira+Sans+Condensed:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231C57B0'/%3E%3Ctext x='16' y='23' font-family='Arial' font-weight='700' font-size='19' text-anchor='middle' fill='%23FFFFFF'%3EP%3C/text%3E%3C/svg%3E" />
+</head>
+<body>
+  <a class="skip" href="#main">Aller au contenu</a>
+
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="#ecrire" data-nav="ecrire"><span class="brand-mark" aria-hidden="true">P</span><span>Plume</span></a>
+      <nav class="tabs" aria-label="Sections">
+        <a href="#ecrire" data-nav="ecrire">Écrire</a>
+        <a href="#historique" data-nav="historique">Historique</a>
+        <a href="#voix" data-nav="voix">Voix</a>
+      </nav>
+      <span class="status" id="status" role="status"></span>
+    </div>
+  </header>
+
+  <main id="main" class="main">
+    <!-- Mot de passe -->
+    <section class="view" id="view-lock" hidden>
+      <form class="card lock" id="lock-form">
+        <h1>Plume est protégé</h1>
+        <label for="lock-pass">Mot de passe</label>
+        <input id="lock-pass" type="password" autocomplete="current-password" required />
+        <p class="err" id="lock-err" hidden></p>
+        <button class="btn primary" type="submit">Entrer</button>
+      </form>
+    </section>
+
+    <!-- Écrire -->
+    <section class="view" id="view-ecrire" hidden>
+      <div class="banner warn" id="voice-banner" hidden>
+        La voix utilisée est l'exemple générique. Colle ton skill dans l'onglet <a href="#voix">Voix</a> pour que les posts sonnent comme toi.
+      </div>
+
+      <form class="card composer" id="composer">
+        <div class="seg" role="radiogroup" aria-label="Mode">
+          <label><input type="radio" name="mode" value="sujet" checked /><span>J'ai un sujet</span></label>
+          <label><input type="radio" name="mode" value="inspire" /><span>Inspire-moi</span></label>
+        </div>
+
+        <div class="row">
+          <div class="seg small" role="radiogroup" aria-label="Plateforme">
+            <label><input type="radio" name="platform" value="linkedin" checked /><span>LinkedIn</span></label>
+            <label><input type="radio" name="platform" value="x" /><span>X</span></label>
+          </div>
+          <label class="field-inline" data-mode="sujet">
+            <span>Type</span>
+            <select id="type">
+              <option value="">Au choix (3 types)</option>
+              <option value="storytelling">Storytelling</option>
+              <option value="analyse">Analyse marché ou actu</option>
+              <option value="tips|1">Tips niveau 0,5 à 1</option>
+              <option value="tips|2">Tips niveau 2 à 3</option>
+              <option value="annonce">Annonce</option>
+            </select>
+          </label>
+        </div>
+
+        <div data-mode="sujet">
+          <label class="label" for="subject">Ton sujet</label>
+          <textarea id="subject" rows="4" placeholder="Une idée, un lien, une note, un vocal transcrit… Ex. : « le RAG qui répond juste en démo et faux en prod »"></textarea>
+          <div class="actions">
+            <button class="btn primary" type="submit" data-action="versions">Proposer 3 versions</button>
+            <button class="btn" type="button" data-action="direct">Écrire direct</button>
+          </div>
+        </div>
+
+        <div data-mode="inspire" hidden>
+          <label class="label" for="envie">Une envie, un thème ? <span class="muted">(facultatif)</span></label>
+          <input id="envie" type="text" placeholder="Ex. : agents IA dans le retail, gouvernance, un retour d'atelier…" />
+          <div class="actions">
+            <button class="btn primary" type="submit" data-action="inspire">Trouver 5 pistes</button>
+          </div>
+        </div>
+      </form>
+
+      <div class="card loading" id="loading" hidden aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <div><strong id="loading-msg">Je travaille…</strong><p class="muted" id="loading-sub"></p></div>
+      </div>
+      <p class="banner err" id="error" hidden role="alert"></p>
+
+      <div id="results"></div>
+    </section>
+
+    <!-- Post -->
+    <section class="view" id="view-post" hidden>
+      <div id="post"></div>
+    </section>
+
+    <!-- Historique -->
+    <section class="view" id="view-historique" hidden>
+      <h1 class="h1">Historique</h1>
+      <div id="history"></div>
+    </section>
+
+    <!-- Voix -->
+    <section class="view" id="view-voix" hidden>
+      <h1 class="h1">Voix</h1>
+      <form class="card" id="voice-form">
+        <p id="voice-source" class="muted"></p>
+        <label class="label" for="voice-text">Ton skill de rédaction</label>
+        <p class="hint">Colle ici le contenu complet de ton skill (le fichier SKILL.md). Il reste dans ton stockage privé, jamais dans le dépôt.</p>
+        <textarea id="voice-text" rows="16" spellcheck="false"></textarea>
+        <label class="label" for="veille">Thèmes de veille pour « Inspire-moi »</label>
+        <textarea id="veille" rows="2"></textarea>
+        <div class="actions"><button class="btn primary" type="submit">Enregistrer la voix</button><span class="muted" id="voice-saved"></span></div>
+      </form>
+
+      <section class="card">
+        <h2 class="h2">Vocabulaire parlé</h2>
+        <p class="hint">Chaque paire corrige un mot trop « écrit ». L'agent l'applique à tous les posts suivants.</p>
+        <form class="pair-form" id="pair-form-voice">
+          <input name="ecrit" placeholder="Écrit : excelle" aria-label="Mot écrit" required />
+          <span aria-hidden="true">→</span>
+          <input name="parle" placeholder="Parlé : fait très bien le job" aria-label="Version parlée" required />
+          <button class="btn" type="submit">Ajouter</button>
+        </form>
+        <ul class="pairs" id="pairs"></ul>
+      </section>
+    </section>
+  </main>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "name": "plume",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Agent de rédaction de posts LinkedIn et X : 3 versions au choix sur un sujet, ou 5 pistes quand l'inspiration manque, dans la voix de l'auteur.",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.134.0",
+    "zod": "^4.6.7"
+  }
+}
